@@ -1,0 +1,35 @@
+﻿# Ambiente Python
+.venv/
+venv/
+env/
+
+# Cache Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Bases de dados pessoais
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+
+# Modelos de reconhecimento de voz
+models/*
+!models/README.md
+
+# Logs
+logs/*
+!logs/.gitkeep
+
+# Ficheiros com segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editores e sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
