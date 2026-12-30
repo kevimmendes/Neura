@@ -1,6 +1,7 @@
 
 import queue
 import threading
+import re
 
 from pynput import keyboard
 
@@ -10,6 +11,29 @@ from core.voice_input import VoiceInput
 
 
 events = queue.Queue()
+
+
+def remove_sources(text):
+    """
+    Remove a secção de fontes antes de enviar
+    a resposta para a voz.
+    """
+
+    text = re.split(
+        r"\n\s*Fontes\s*:",
+        text,
+        maxsplit=1,
+        flags=re.IGNORECASE
+    )[0]
+
+    # Remove URLs que possam aparecer no texto
+    text = re.sub(
+        r"https?://\S+",
+        "",
+        text
+    )
+
+    return text.strip()
 
 
 def text_input_worker():
@@ -96,7 +120,9 @@ def main():
                     continue
 
                 response = brain.process(message)
-                voice.speak(response)
+
+                spoken_response = remove_sources(response)
+                voice.speak(spoken_response)
 
             elif event_type == "ptt_start":
                 if voice_input is None:
@@ -118,7 +144,9 @@ def main():
                     print(f"\nTu (voz): {message}")
 
                     response = brain.process(message)
-                    voice.speak(response)
+
+                    spoken_response = remove_sources(response)
+                    voice.speak(spoken_response)
 
             elif event_type == "exit":
                 running = False
