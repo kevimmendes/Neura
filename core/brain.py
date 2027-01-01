@@ -8,6 +8,7 @@ from core.web_search import WebSearch
 from core.answer_generator import AnswerGenerator
 from core.conversation_context import ConversationContext
 from core.semantics import Semantics
+from core.pc_controller import PCController
 
 
 class Brain:
@@ -21,6 +22,7 @@ class Brain:
         self.web_search = WebSearch()
         self.answer_generator = AnswerGenerator()
         self.semantics = Semantics()
+        self.pc_controller = PCController()
 
         self.context = ConversationContext()
 
@@ -60,7 +62,43 @@ class Brain:
                     corrected_answer
                 )
 
-        # 2. Reconhecer intenções
+        # 2. Comandos de controlo do PC (antes de intents/contexto/web)
+        pc_result = self.pc_controller.execute_command(message)
+        if isinstance(pc_result, dict) and pc_result.get("action") not in {None, "none"}:
+            response = pc_result.get("message") or "Comando executado."
+            if not pc_result.get("ok"):
+                err = pc_result.get("error")
+                if err and str(err) not in str(response):
+                    response = f"{response} ({err})"
+            data = pc_result.get("data")
+            if pc_result.get("ok") and isinstance(data, dict):
+                action = str(pc_result.get("action") or "")
+                if action == "list_dir" and isinstance(data.get("items"), list):
+                    items = data["items"]
+                    preview = []
+                    for item in items[:10]:
+                        if isinstance(item, dict):
+                            name = item.get("name") or item.get("path") or "?"
+                            kind = item.get("type") or ""
+                            preview.append(f"{name} ({kind})" if kind else str(name))
+                        else:
+                            preview.append(str(item))
+                    if preview:
+                        response = response + "\n" + "\n".join(f"- {p}" for p in preview)
+                    remaining = len(items) - len(preview)
+                    if remaining > 0:
+                        response = response + f"\n- ... (+{remaining})"
+                elif action == "screenshot" and data.get("path"):
+                    response = response + f"\nFicheiro: {data.get('path')}"
+                elif action == "screen_size" and data.get("width") and data.get("height"):
+                    response = response + f" ({data.get('width')}x{data.get('height')})"
+                elif action in {"active_window", "get_active_window"} and data.get("title"):
+                    response = response + f": {data.get('title')}"
+                elif action in {"mouse_position", "get_position"} and data.get("x") is not None:
+                    response = response + f" ({data.get('x')}, {data.get('y')})"
+            return self.save_response(message, response)
+
+        # 3. Reconhecer intenções
         detected_intent = self.intent.recognize(message)
 
         if detected_intent:
@@ -73,7 +111,7 @@ class Brain:
                 response
             )
 
-        # 3. Identificar perguntas de seguimento
+        # 4. Identificar perguntas de seguimento
         has_context = (
             self.context.get_topic() is not None
             or self.context.get_last_interaction() is not None
@@ -101,12 +139,12 @@ class Brain:
 
             self.context.set_topic(message)
 
-        # 4. Analisar a linguagem
+        # 5. Analisar a linguagem
         analysis = self.language.analyze(
             contextualized_question
         )
 
-        # 5. Expandir palavras através da semântica
+        # 6. Expandir palavras através da semântica
         expanded_words = self.semantics.expand_words(
             analysis["important_words"]
         )
@@ -129,7 +167,7 @@ class Brain:
             f"{expanded_words}"
         )
 
-        # 6. Procurar na base de conhecimentos
+        # 7. Procurar na base de conhecimentos
         result = self.knowledge.search(
             expanded_words
         )
@@ -142,7 +180,7 @@ class Brain:
                 response
             )
 
-        # 7. Pesquisar na Internet
+        # 8. Pesquisar na Internet
         print(
             "\n[NEURA] Não encontrei essa informação "
             "na minha memória."
@@ -170,7 +208,7 @@ class Brain:
             )
 
         else:
-            # 8. Gerar uma resposta
+            # 9. Gerar uma resposta
             generated_data = self.answer_generator.generate(
                 contextualized_question,
                 search_data["results"]
@@ -192,7 +230,7 @@ class Brain:
 
             response = "\n".join(response_lines)
 
-        # 9. Guardar a interação
+        # 10. Guardar a interação
         return self.save_response(
             message,
             response
