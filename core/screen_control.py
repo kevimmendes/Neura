@@ -41,14 +41,19 @@ def _result(
     }
 
 
+_IS_WINDOWS = os.name == "nt" and hasattr(ctypes, "windll")
+_user32 = ctypes.windll.user32 if _IS_WINDOWS else None  # type: ignore[attr-defined]
+_gdi32 = ctypes.windll.gdi32 if _IS_WINDOWS else None  # type: ignore[attr-defined]
+
+
 def _is_windows() -> bool:
-    return os.name == "nt" and hasattr(ctypes, "windll")
+    return bool(_IS_WINDOWS)
 
 
 def _get_user32() -> Any:
-    if not _is_windows():
+    if not _is_windows() or _user32 is None:
         raise RuntimeError("API Windows indisponível (ctypes.windll ausente).")
-    user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+    user32 = _user32
     # Restypes críticos para evitar truncamento de handles em 64-bit.
     user32.GetDC.restype = ctypes.c_void_p
     user32.GetForegroundWindow.restype = ctypes.c_void_p
@@ -61,9 +66,9 @@ def _get_user32() -> Any:
 
 
 def _get_gdi32() -> Any:
-    if not _is_windows():
+    if not _is_windows() or _gdi32 is None:
         raise RuntimeError("API Windows indisponível (ctypes.windll ausente).")
-    gdi32 = ctypes.windll.gdi32  # type: ignore[attr-defined]
+    gdi32 = _gdi32
     gdi32.CreateCompatibleDC.restype = ctypes.c_void_p
     gdi32.CreateCompatibleBitmap.restype = ctypes.c_void_p
     gdi32.SelectObject.restype = ctypes.c_void_p

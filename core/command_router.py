@@ -750,7 +750,7 @@ def _parse_press_key(norm: str, raw: str) -> Optional[dict[str, Any]]:
 
         r"\b(pressiona|pressione|aperta|aperte|tecla|aperte\s+a\s+tecla|pressione\s+a\s+tecla|press)\s+"
 
-        r"(?P<key>[a-z0-9 ]{1,20})$",
+        r"(?P<key>[a-z0-9\u00c0-\u024f ]{1,30})$",
 
         norm,
 
